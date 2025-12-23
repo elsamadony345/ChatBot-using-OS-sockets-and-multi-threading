@@ -1,15 +1,24 @@
 import socket
 import threading
 import tkinter as tk
-from tkinter import scrolledtext, messagebox, filedialog
+from tkinter import scrolledtext, messagebox, filedialog, ttk, PhotoImage
 from datetime import datetime
+import json
+import os
+
+# Try to import PIL for JPEG support
+try:
+    from PIL import Image, ImageTk
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
 
 # ============== Network Configuration ==============
 HEADER = 64
 PORT = 5050
 FORMAT = 'utf-8'
 DISCONNECT_MESSAGE = "disconnect"
-SERVER = "127.0.0.1"
+SERVER = "192.168.68.102"
 ADDR = (SERVER, PORT)
 
 # ============== Colors & Styling ==============
@@ -40,6 +49,7 @@ class ChatClient:
         self.connected = False
         self.chat_history = []
         self.is_typing = False
+        self.selected_model = tk.StringVar(value="flash 2.5")
         
         self.setup_ui()
         self.bind_shortcuts()
@@ -139,6 +149,50 @@ class ChatClient:
             pady=4
         )
         self.reconnect_btn.pack(side=tk.LEFT)
+        
+        # ============== Model Selector ==============
+        model_frame = tk.Frame(toolbar, bg=BG_DARK)
+        model_frame.pack(side=tk.LEFT, padx=(15, 0))
+        
+        model_label = tk.Label(
+            model_frame,
+            text="🧠 Model:",
+            font=("Helvetica", 10),
+            bg=BG_DARK,
+            fg=TEXT_SECONDARY
+        )
+        model_label.pack(side=tk.LEFT, padx=(0, 5))
+        
+        # Style for the combobox
+        style = ttk.Style()
+        style.theme_use('clam')
+        style.configure(
+            "Custom.TCombobox",
+            fieldbackground=BG_TERTIARY,
+            background=BG_TERTIARY,
+            foreground=TEXT_PRIMARY,
+            arrowcolor=ACCENT_COLOR,
+            bordercolor=BORDER_COLOR,
+            lightcolor=BG_TERTIARY,
+            darkcolor=BG_TERTIARY
+        )
+        style.map("Custom.TCombobox",
+            fieldbackground=[("readonly", BG_TERTIARY)],
+            selectbackground=[("readonly", ACCENT_COLOR)],
+            selectforeground=[("readonly", BG_DARK)]
+        )
+        
+        self.model_selector = ttk.Combobox(
+            model_frame,
+            textvariable=self.selected_model,
+            values=["flash 2.5", "flash 3"],
+            state="readonly",
+            width=10,
+            font=("Helvetica", 10),
+            style="Custom.TCombobox"
+        )
+        self.model_selector.pack(side=tk.LEFT)
+        self.model_selector.bind("<<ComboboxSelected>>", self.on_model_change)
         
         # Message counter
         self.msg_counter = tk.Label(
@@ -329,6 +383,11 @@ class ChatClient:
                 self.typing_label.configure(text="")
         self.root.after(0, update)
     
+    def on_model_change(self, event=None):
+        """Handle model selection change"""
+        model = self.selected_model.get()
+        self.display_message(f"Switched to {model}", "system")
+    
     def send_message(self, event=None):
         """Send message to server"""
         msg = self.message_entry.get().strip()
@@ -341,9 +400,17 @@ class ChatClient:
         self.display_message(msg, "user")
         self.show_typing_indicator(True)
         
+        # Get selected model
+        current_model = self.selected_model.get()
+        
         def send():
             try:
-                message = msg.encode(FORMAT)
+                # Create JSON payload with message and model
+                payload = json.dumps({
+                    "Message": msg,
+                    "model": current_model
+                })
+                message = payload.encode(FORMAT)
                 msg_length = len(message)
                 send_length = str(msg_length).encode(FORMAT)
                 send_length += b' ' * (HEADER - len(send_length))
@@ -483,11 +550,18 @@ class ChatClient:
 def main():
     root = tk.Tk()
     
-    # Try to set window icon (optional)
+    # Set window icon
     try:
-        root.iconbitmap(default='')
-    except:
-        pass
+        # Get the directory where the script is located
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        icon_path = os.path.join(script_dir, "icon.png")
+        
+        if os.path.exists(icon_path):
+            icon = PhotoImage(file=icon_path)
+            root.iconphoto(True, icon)
+            root._icon = icon  # Keep reference to prevent garbage collection
+    except Exception as e:
+        print(f"Could not load icon: {e}")
     
     app = ChatClient(root)
     root.protocol("WM_DELETE_WINDOW", app.on_closing)
