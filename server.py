@@ -10,7 +10,7 @@ ADDR = (SERVER , PORT )
 FORMAT = 'utf-8'
 DISSCONNECT_MESSAGE = "disconnect"
 #API setup
-client = genai.Client(api_key="AIzaSyCDl53-IGV_deQiqccA1Ed4phvJmAIY1CQ")
+client = genai.Client(api_key="")
 
 server = socket.socket(socket.AF_INET , socket.SOCK_STREAM)
 server.bind(ADDR)

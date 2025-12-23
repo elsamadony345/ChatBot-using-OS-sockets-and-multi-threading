@@ -1,7 +1,7 @@
 from google import genai
 
 # REPLACE WITH YOUR NEW KEY
-client = genai.Client(api_key="AIzaSyCDl53-IGV_deQiqccA1Ed4phvJmAIY1CQ") 
+client = genai.Client(api_key="") 
 
 print("Checking available models...")
 try:
